@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "Report": {
+      "title": "Water Report",
+      "description": "A citizen-submitted Karachi water, drainage, manhole, or pipeline leakage report stored in Firestore with an optional compressed JPEG data URL (under 200 KB binary).",
+      "type": "object",
+      "properties": {
+        "problemType": {
+          "type": "string",
+          "enum": [
+            "Nala",
+            "Manhole",
+            "Khara paani",
+            "Paani nahi",
+            "Ganda paani",
+            "Leakage"
+          ],
+          "description": "Category of the Karachi water or sanitation issue."
+        },
+        "area": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Karachi neighborhood or town name."
+        },
+        "landmark": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional street, block, or nearby landmark."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional brief description in Roman Urdu or English."
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "maxLength": 270000,
+          "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/=]+$",
+          "description": "Optional compressed JPEG image stored as a base64 data URL (under 200 KB binary)."
+        },
+        "photoSizeKb": {
+          "type": "number",
+          "description": "Optional compressed photo size in kilobytes (0 to 200)."
+        },
+        "lat": {
+          "type": "number",
+          "description": "Latitude coordinate (-90 to 90)."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Longitude coordinate (-180 to 180)."
+        },
+        "locationSource": {
+          "type": "string",
+          "enum": ["gps", "manual", "map"],
+          "description": "How the report coordinates were obtained."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Jaari", "Hal Shuda"],
+          "description": "Current resolution state of the report. Starts as Pending; Hal Shuda is terminal."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous Firebase Auth UID of the citizen who created the report."
+        },
+        "upvoteCount": {
+          "type": "number",
+          "description": "Non-negative integer count of unique citizen upvotes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was last updated."
+        }
+      },
+      "required": [
+        "problemType",
+        "area",
+        "lat",
+        "lng",
+        "locationSource",
+        "status",
+        "ownerUid",
+        "upvoteCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Upvote": {
+      "title": "Report Upvote",
+      "description": "One-per-user upvote record keyed by voterUid under a report document.",
+      "type": "object",
+      "properties": {
+        "voterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the upvoting citizen; must match document ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the upvote was recorded."
+        }
+      },
+      "required": ["voterUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Public Karachi civic water reports readable and creatable by any signed-in (anonymous) user; updatable only for owner status closure or atomic non-owner upvote; deletable only by owner."
+    },
+    "/reports/{reportId}/upvotes/{voterUid}": {
+      "schema": { "$ref": "#/entities/Upvote" },
+      "description": "Unique upvote markers per report and voter UID enforcing one upvote per user atomically with upvoteCount increment."
+    }
+  }
+}

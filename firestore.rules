@@ -1,0 +1,201 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidProblemType(val) {
+      return val is string && val in [
+        'Nala',
+        'Manhole',
+        'Khara paani',
+        'Paani nahi',
+        'Ganda paani',
+        'Leakage'
+      ];
+    }
+
+    function isValidStatus(val) {
+      return val is string && val in ['Pending', 'Jaari', 'Hal Shuda'];
+    }
+
+    function isValidLocationSource(val) {
+      return val is string && val in ['gps', 'manual', 'map'];
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalPhoto(data) {
+      return (
+        (!('photoDataUrl' in data) || (
+          data.photoDataUrl is string &&
+          data.photoDataUrl.size() >= 23 &&
+          data.photoDataUrl.size() <= 270000 &&
+          data.photoDataUrl[0:23] == 'data:image/jpeg;base64,'
+        )) &&
+        (!('photoSizeKb' in data) || (
+          data.photoSizeKb is number &&
+          data.photoSizeKb >= 0 &&
+          data.photoSizeKb <= 200
+        ))
+      );
+    }
+
+    function isValidReportSchema(data) {
+      return (
+        data.keys().hasAll([
+          'problemType',
+          'area',
+          'lat',
+          'lng',
+          'locationSource',
+          'status',
+          'ownerUid',
+          'upvoteCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'problemType',
+          'area',
+          'landmark',
+          'description',
+          'photoDataUrl',
+          'photoSizeKb',
+          'lat',
+          'lng',
+          'locationSource',
+          'status',
+          'ownerUid',
+          'upvoteCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidProblemType(data.problemType) &&
+        data.area is string && data.area.size() >= 1 && data.area.size() <= 80 &&
+        isValidOptionalString(data, 'landmark', 120) &&
+        isValidOptionalString(data, 'description', 300) &&
+        isValidOptionalPhoto(data) &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        isValidLocationSource(data.locationSource) &&
+        isValidStatus(data.status) &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.upvoteCount is int && data.upvoteCount >= 0 && data.upvoteCount <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp
+      );
+    }
+
+    function isValidUpvoteSchema(data, voterUid) {
+      return (
+        data.keys().hasAll(['voterUid', 'createdAt']) &&
+        data.keys().hasOnly(['voterUid', 'createdAt']) &&
+        data.voterUid is string &&
+        data.voterUid == voterUid &&
+        data.voterUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time
+      );
+    }
+
+    function isOwnerStatusUpdate() {
+      return (
+        existing().ownerUid == request.auth.uid &&
+        existing().status != 'Hal Shuda' &&
+        incoming().status in ['Jaari', 'Hal Shuda'] &&
+        incoming().status != existing().status &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+      );
+    }
+
+    function isAtomicNonOwnerUpvote(reportId) {
+      return (
+        existing().ownerUid != request.auth.uid &&
+        existing().status != 'Hal Shuda' &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().upvoteCount == existing().upvoteCount + 1 &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['upvoteCount', 'updatedAt']) &&
+        !exists(/databases/$(database)/documents/reports/$(reportId)/upvotes/$(request.auth.uid)) &&
+        existsAfter(/databases/$(database)/documents/reports/$(reportId)/upvotes/$(request.auth.uid))
+      );
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId);
+      allow list: if isSignedIn() && resource.data.status in ['Pending', 'Jaari', 'Hal Shuda'];
+
+      allow create: if (
+        isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReportSchema(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().upvoteCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time
+      );
+
+      allow update: if (
+        isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReportSchema(incoming()) &&
+        (isOwnerStatusUpdate() || isAtomicNonOwnerUpvote(reportId))
+      );
+
+      allow delete: if (
+        isSignedIn() &&
+        isValidId(reportId) &&
+        existing().ownerUid == request.auth.uid
+      );
+
+      match /upvotes/{voterUid} {
+        allow get: if isSignedIn() && isValidId(reportId) && isValidId(voterUid) && voterUid == request.auth.uid;
+        allow list: if false;
+
+        allow create: if (
+          isSignedIn() &&
+          isValidId(reportId) &&
+          isValidId(voterUid) &&
+          voterUid == request.auth.uid &&
+          isValidUpvoteSchema(incoming(), voterUid) &&
+          exists(/databases/$(database)/documents/reports/$(reportId)) &&
+          get(/databases/$(database)/documents/reports/$(reportId)).data.ownerUid != request.auth.uid &&
+          get(/databases/$(database)/documents/reports/$(reportId)).data.status != 'Hal Shuda' &&
+          !exists(/databases/$(database)/documents/reports/$(reportId)/upvotes/$(voterUid)) &&
+          getAfter(/databases/$(database)/documents/reports/$(reportId)).data.upvoteCount ==
+            get(/databases/$(database)/documents/reports/$(reportId)).data.upvoteCount + 1
+        );
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

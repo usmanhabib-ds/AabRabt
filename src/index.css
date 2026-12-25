@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --color-teal-primary: #004549;
+  --color-teal-container: #0f5e63;
+  --color-teal-soft: #cae5e7;
+  --color-teal-soft-ink: #142b2d;
+  --color-teal-light: #8fd2d7;
+  --color-canvas: #f8faf9;
+  --color-surface-card: #ffffff;
+  --color-surface-low: #f2f4f4;
+  --color-surface-high: #e6e8e8;
+  --color-ink: #191c1c;
+  --color-ink-muted: #3f4849;
+  --color-outline-soft: #bfc8c9;
+  --color-outline-strong: #6f7979;
+
+  --color-status-pending: #c62828;
+  --color-status-pending-bg: #ffebee;
+  --color-status-pending-ink: #8e0000;
+
+  --color-status-progress: #9a5b00;
+  --color-status-progress-bg: #fff3cd;
+  --color-status-progress-ink: #5c3800;
+  --color-status-progress-pin: #eab308;
+
+  --color-status-solved: #1b7a3e;
+  --color-status-solved-bg: #e6f4ea;
+  --color-status-solved-ink: #0f5127;
+  --color-status-solved-pin: #22c55e;
+
+  --font-display: "Wix Madefor Display", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-mono: "Source Code Pro", monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-body);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
+
+/* Custom Leaflet popup styling matching AabRabt deep teal theme */
+.leaflet-container {
+  font-family: var(--font-body);
+  z-index: 10;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  border: 1px solid #bfc8c9;
+  box-shadow: 0 8px 24px rgba(0, 69, 73, 0.14);
+  padding: 0;
+  overflow: hidden;
+}
+
+.leaflet-popup-content {
+  margin: 0;
+  width: 248px !important;
+}
+
+.leaflet-control-zoom a {
+  color: #004549 !important;
+  border-color: #bfc8c9 !important;
+  font-weight: 600;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: #cae5e7 !important;
+}
+
+.aabrabt-pin {
+  background: transparent;
+  border: none;
+}
+
+input[type="range"] {
+  accent-color: #004549;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

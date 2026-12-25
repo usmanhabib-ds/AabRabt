@@ -1,0 +1,6 @@
+{
+  "name": "AabRabt",
+  "description": "Karachi ke shehrion ke liye paani, nala, manhole aur leakage shikayat darj karne, naqshay par dekhne, tanker rates aur barish ka paani calculate karne ki mobile-first app.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
